@@ -508,3 +508,51 @@ export const FocusesSearchOnOpen: Story = {
 		await waitFor(async () => expect(deepActiveElement()).toBe(await search()));
 	},
 };
+
+export const ReopensAfterCloseRequest: Story = {
+	render: () => html`
+		<cosmoz-treenode-button-view .tree=${tree}></cosmoz-treenode-button-view>
+	`,
+	play: async ({ canvasElement }) => {
+		const el = canvasElement.querySelector(
+			'cosmoz-treenode-button-view',
+		) as HTMLElement & { opened: boolean };
+		const open = await findByShadowTestId(el, 'open-button');
+		const dialog = (await findByShadowTestId(
+			el,
+			'dialog',
+		)) as HTMLDialogElement;
+		await userEvent.click(open);
+		await waitFor(() => expect(dialog.open).toBe(true));
+		// The same as the back button on mobile
+		dialog.requestClose();
+		await waitFor(() => expect(dialog.open).toBe(false));
+		expect(el.opened).toBe(false);
+		await userEvent.click(open);
+		await waitFor(() => expect(dialog.open).toBe(true));
+	},
+};
+
+export const EscapeClosesTheTopDialogFirst: Story = {
+	render: () => html`
+		<cosmoz-treenode-button-view .tree=${tree}></cosmoz-treenode-button-view>
+		<dialog>On top</dialog>
+	`,
+	play: async ({ canvasElement }) => {
+		// A native dialog only reacts to real keys, which Storybook itself can't press
+		const browser = await import('vitest/browser').catch(() => undefined);
+		if (!browser) return;
+		const el = canvasElement.querySelector(
+			'cosmoz-treenode-button-view',
+		) as HTMLElement & { opened: boolean };
+		const top = canvasElement.querySelector('dialog') as HTMLDialogElement;
+		await browser.userEvent.click(await findByShadowTestId(el, 'open-button'));
+		await waitFor(() => expect(el.opened).toBe(true));
+		top.showModal();
+		await browser.userEvent.keyboard('{Escape}');
+		await waitFor(() => expect(top.open).toBe(false));
+		expect(el.opened).toBe(true);
+		await browser.userEvent.keyboard('{Escape}');
+		await waitFor(() => expect(el.opened).toBe(false));
+	},
+};
