@@ -19,7 +19,6 @@ import { t } from 'i18next';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { when } from 'lit-html/directives/when.js';
 import './cosmoz-treenode-navigator';
-import { useKeyDown } from './hooks/useKeyDown';
 import { useNodes } from './hooks/useNodes';
 import { treeSource, type NodeSource } from './util/source';
 
@@ -129,10 +128,17 @@ const CosmozNodeButtonView = ({
 		);
 	};
 
-	// Only register Escape handler when dialog is open
-	// When closed, pass undefined to prevent useKeyDown from calling preventDefault()
-	// and blocking the native dialog's Escape close behavior
-	useKeyDown('Escape', opened ? onClose : undefined);
+	// The browser asks to close, for example with the back button on mobile.
+	// Close through `opened`, as Cancel does, to keep it in sync with the dialog.
+	const onDialogCancel = (e: Event) => {
+		e.preventDefault();
+		onClose();
+	};
+
+	// Containers like cosmoz-dropdown prevent Escape, and then there is no `cancel`
+	const onDialogKeyDown = (e: KeyboardEvent) => {
+		if (e.key === 'Escape' && !e.isComposing) onDialogCancel(e);
+	};
 
 	// Dialog dragging support
 	const onHeaderMouseDown = (e: MouseEvent) => {
@@ -226,6 +232,8 @@ const CosmozNodeButtonView = ({
 			part="dialog"
 			data-testid="dialog"
 			aria-labelledby="node-picker-heading"
+			@cancel=${onDialogCancel}
+			@keydown=${onDialogKeyDown}
 			${ref((el) => {
 				dialogRef.current = el as ButtonViewDialog;
 			})}
